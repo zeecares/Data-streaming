@@ -1,0 +1,106 @@
+# =============================================================================
+# Prometheus Configuration for Apple Services Analytics Lab
+# =============================================================================
+# This configuration sets up monitoring for Spark, Flink, Kafka, and custom metrics
+
+global:
+  # How frequently to scrape targets
+  scrape_interval: 15s
+  # How long until a scrape request times out
+  scrape_timeout: 10s
+  # How frequently to evaluate rules
+  evaluation_interval: 15s
+
+# Alertmanager configuration (optional - for production use)
+# alerting:
+#   alertmanagers:
+#     - static_configs:
+#         - targets: []
+
+# Load rules once and periodically evaluate them
+# rule_files:
+#   - "alerts/*.yml"
+
+# Scrape configurations
+scrape_configs:
+  # =============================================================================
+  # PROMETHEUS SELF-MONITORING
+  # =============================================================================
+  - job_name: 'prometheus'
+    static_configs:
+      - targets: ['localhost:9090']
+        labels:
+          service: 'prometheus'
+          environment: 'learning-lab'
+
+  # =============================================================================
+  # SPARK MONITORING
+  # =============================================================================
+  # Spark Master metrics
+  - job_name: 'spark-master'
+    static_configs:
+      - targets: ['spark-master:8080']
+        labels:
+          service: 'spark'
+          component: 'master'
+          environment: 'learning-lab'
+    metrics_path: '/metrics/prometheus'
+
+  # Spark Worker metrics
+  - job_name: 'spark-workers'
+    static_configs:
+      - targets:
+          - 'spark-worker-1:8081'
+          - 'spark-worker-2:8081'
+        labels:
+          service: 'spark'
+          component: 'worker'
+          environment: 'learning-lab'
+    metrics_path: '/metrics/prometheus'
+
+  # =============================================================================
+  # FLINK MONITORING
+  # =============================================================================
+  # Flink JobManager metrics
+  - job_name: 'flink-jobmanager'
+    static_configs:
+      - targets: ['flink-jobmanager:8081']
+        labels:
+          service: 'flink'
+          component: 'jobmanager'
+          environment: 'learning-lab'
+    metrics_path: '/metrics'
+
+  # Flink TaskManager metrics
+  - job_name: 'flink-taskmanager'
+    static_configs:
+      - targets: ['flink-taskmanager:8081']
+        labels:
+          service: 'flink'
+          component: 'taskmanager'
+          environment: 'learning-lab'
+    metrics_path: '/metrics'
+
+  # =============================================================================
+  # KAFKA MONITORING (using JMX exporter - optional advanced setup)
+  # =============================================================================
+  # Note: Requires kafka-jmx-exporter sidecar for detailed metrics
+  # For learning purposes, basic metrics are sufficient
+
+  # =============================================================================
+  # POSTGRESQL MONITORING (using postgres-exporter - optional)
+  # =============================================================================
+  # Note: Can be added for database performance monitoring
+
+  # =============================================================================
+  # CUSTOM APPLICATION METRICS
+  # =============================================================================
+  # This is where custom metrics from Spark/Flink jobs would be scraped
+  # Jobs can expose metrics via pushgateway or direct endpoints
+
+  # - job_name: 'custom-metrics'
+  #   static_configs:
+  #     - targets: ['pushgateway:9091']
+  #       labels:
+  #         service: 'custom-jobs'
+  #         environment: 'learning-lab'
