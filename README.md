@@ -15,6 +15,7 @@ This repository simulates real-world data engineering challenges faced by compan
 - ✅ **Data Pipeline Design**: Build production-ready ETL/streaming pipelines
 - ✅ **State Management**: Handle stateful computations and windowing operations
 - ✅ **Fault Tolerance**: Implement checkpointing and exactly-once processing
+- ✅ **Distributed Tracing**: Master OpenTelemetry for observability and debugging
 - ✅ **Testing & Monitoring**: Test data pipelines and monitor job performance
 
 ## 🎯 Who Is This For?
@@ -39,7 +40,7 @@ This repository simulates real-world data engineering challenges faced by compan
 git clone https://github.com/zeecares/Data-streaming.git
 cd Data-streaming
 
-# Start all services (Spark, Flink, Kafka, Jupyter, Monitoring)
+# Start all services (Spark, Flink, Kafka, Jupyter, Monitoring, OpenTelemetry)
 make start
 
 # Wait ~60 seconds for services to initialize, then access:
@@ -47,6 +48,7 @@ make start
 # - Spark UI: http://localhost:8080
 # - Flink Dashboard: http://localhost:8081
 # - Grafana Monitoring: http://localhost:3000 (admin/admin)
+# - Jaeger Tracing: http://localhost:16686
 ```
 
 That's it! You're ready to run your first data processing job.
@@ -138,30 +140,43 @@ We've designed **6 progressive projects**, each implemented in both **PySpark** 
 │                      Data Generators                         │
 │     (Apple Music │ App Store │ iCloud Simulators)           │
 └─────────────────┬───────────────────────────────────────────┘
-                  │
+                  │ (instrumented with OpenTelemetry)
                   ▼
          ┌────────────────┐
-         │  Apache Kafka  │  ← Message Queue for Streaming Data
+         │  Apache Kafka  │  ← Message Queue (+ Trace Context)
          └────────┬───────┘
                   │
         ┌─────────┴─────────┐
         ▼                   ▼
 ┌───────────────┐   ┌───────────────┐
 │ Apache Spark  │   │ Apache Flink  │
-│   (Batch +    │   │  (Streaming)  │
+│   (Batch +    │   │  (Streaming)  │  ← Instrumented Jobs
 │   Streaming)  │   │               │
 └───────┬───────┘   └───────┬───────┘
         │                   │
-        └─────────┬─────────┘
-                  ▼
-         ┌────────────────┐
-         │  PostgreSQL    │  ← Results Storage
-         └────────────────┘
-                  │
-                  ▼
-         ┌────────────────┐
-         │    Grafana     │  ← Visualization & Monitoring
-         └────────────────┘
+        │   ┌───────────────┴────────────────┐
+        │   │                                │
+        ▼   ▼                                ▼
+   ┌─────────────┐                  ┌────────────────┐
+   │ PostgreSQL  │                  │ OpenTelemetry  │
+   │  (Results)  │                  │   Collector    │
+   └──────┬──────┘                  └────────┬───────┘
+          │                                  │
+          │         ┌────────────────────────┼─────────┐
+          │         │                        │         │
+          │         ▼                        ▼         ▼
+          │    ┌─────────┐            ┌─────────┐ ┌──────┐
+          │    │ Jaeger  │            │  Tempo  │ │Prome-│
+          │    │(Traces) │            │(Traces) │ │theus │
+          │    └────┬────┘            └────┬────┘ └──┬───┘
+          │         │                      │         │
+          │         └──────────┬───────────┴─────────┘
+          │                    ▼
+          │           ┌────────────────┐
+          └──────────→│    Grafana     │  ← Unified Observability
+                      │ (Metrics +     │
+                      │  Traces + Logs)│
+                      └────────────────┘
 ```
 
 ## 📁 Repository Structure
@@ -174,7 +189,8 @@ apple-services-analytics-lab/
 │   ├── kafka/                  # Kafka + Zookeeper
 │   ├── postgres/               # PostgreSQL for results
 │   ├── jupyter/                # Jupyter notebook server
-│   └── monitoring/             # Grafana + Prometheus
+│   ├── monitoring/             # Grafana + Prometheus
+│   └── observability/          # OpenTelemetry (Jaeger, Tempo, Collector)
 │
 ├── data-generators/            # Synthetic data generators
 │   ├── apple-music/            # Music streaming event generator
@@ -200,6 +216,7 @@ apple-services-analytics-lab/
 ├── shared/                     # Common code and utilities
 │   ├── schemas/                # Data schemas (Avro, JSON)
 │   ├── utils/                  # Helper functions
+│   ├── observability/          # OpenTelemetry instrumentation
 │   └── config/                 # Configuration files
 │
 ├── tests/                      # Test suites
