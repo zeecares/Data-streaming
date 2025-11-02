@@ -1,0 +1,36 @@
+# =============================================================================
+# Grafana Datasource Configuration - Tempo (Traces)
+# =============================================================================
+# This file automatically configures Tempo as a tracing datasource in Grafana
+
+apiVersion: 1
+
+datasources:
+  - name: Tempo
+    type: tempo
+    access: proxy
+    url: http://tempo:3200
+    uid: tempo
+    editable: true
+    jsonData:
+      # Enable trace to logs correlation
+      tracesToLogs:
+        datasourceUid: 'loki'  # Will be useful when we add Loki later
+      # Enable trace to metrics correlation
+      tracesToMetrics:
+        datasourceUid: 'prometheus'
+        queries:
+          - name: 'Request Rate'
+            query: 'rate(traces_spanmetrics_latency_count{$$__tags}[5m])'
+      # Enable service graph
+      serviceMap:
+        datasourceUid: 'prometheus'
+      # Node graph settings
+      nodeGraph:
+        enabled: true
+      # Search settings
+      search:
+        hide: false
+      # Loki search
+      lokiSearch:
+        datasourceUid: 'loki'

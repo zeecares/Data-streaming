@@ -45,6 +45,22 @@ seaborn==0.13.0             # Statistical visualization
 # Monitoring & Metrics
 prometheus-client==0.19.0   # Prometheus metrics client
 
+# OpenTelemetry - Distributed Tracing and Observability
+opentelemetry-api==1.21.0                         # Core OTel API
+opentelemetry-sdk==1.21.0                         # OTel SDK implementation
+opentelemetry-exporter-otlp==1.21.0               # OTLP exporter (to collector)
+opentelemetry-exporter-jaeger==1.21.0             # Jaeger exporter (direct)
+opentelemetry-instrumentation==0.42b0             # Base instrumentation
+
+# OpenTelemetry Auto-Instrumentation Libraries
+opentelemetry-instrumentation-kafka-python==0.42b0  # Kafka auto-instrumentation
+opentelemetry-instrumentation-psycopg2==0.42b0      # PostgreSQL auto-instrumentation
+opentelemetry-instrumentation-requests==0.42b0      # HTTP requests instrumentation
+opentelemetry-instrumentation-logging==0.42b0       # Logging integration
+
+# OpenTelemetry Semantic Conventions
+opentelemetry-semantic-conventions==0.42b0
+
 # Utilities
 python-dotenv==1.0.0        # Environment variable management
 pyyaml==6.0.1               # YAML configuration file support

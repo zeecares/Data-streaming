@@ -1,0 +1,144 @@
+# =============================================================================
+# Grafana Tempo Configuration for Apple Services Analytics Lab
+# =============================================================================
+#
+# Tempo is a trace storage backend that integrates natively with Grafana.
+# It's designed to be cost-effective and scalable.
+#
+# Learning Focus:
+# - Understand trace storage options
+# - See how Tempo differs from Jaeger
+# - Learn about trace-to-metrics correlation
+
+# Server configuration
+server:
+  http_listen_port: 3200
+
+# Distributor receives traces and forwards them to ingesters
+distributor:
+  receivers:
+    # OTLP gRPC receiver
+    otlp:
+      protocols:
+        grpc:
+          endpoint: 0.0.0.0:4317
+        http:
+          endpoint: 0.0.0.0:4318
+
+# Ingester batches and writes traces to storage
+ingester:
+  # Lifecycle controls when to flush traces
+  trace_idle_period: 10s           # How long to wait before considering a trace complete
+  max_block_bytes: 1_000_000       # Maximum size of a trace block
+  max_block_duration: 5m           # Maximum duration before flushing a block
+
+# Compactor merges blocks and applies retention policies
+compactor:
+  compaction:
+    block_retention: 48h           # Keep traces for 48 hours (adjust for learning)
+
+# Storage configuration
+storage:
+  trace:
+    # Backend type - using local filesystem for learning
+    # Production options: s3, gcs, azure
+    backend: local
+
+    # Local storage configuration
+    local:
+      path: /var/tempo/traces
+
+    # Write-Ahead Log (WAL) configuration
+    wal:
+      path: /var/tempo/wal
+
+    # Block configuration
+    block:
+      # Encoding: options are none, gzip, lz4, snappy, zstd
+      # gzip provides good compression for learning
+      encoding: gzip
+
+# Query frontend configuration
+query_frontend:
+  # Search configuration
+  search:
+    # Enable trace search by tags
+    enabled: true
+    # Maximum duration of traces to search
+    max_duration: 5m
+
+# Override configuration for specific tags/attributes
+overrides:
+  # Global overrides apply to all tenants
+  # In multi-tenant setups, you can have per-tenant overrides
+  defaults:
+    # Metrics generator - creates RED metrics from traces
+    # RED = Rate, Errors, Duration
+    metrics_generator:
+      # Generate service graphs showing dependencies
+      processor:
+        service_graphs:
+          enabled: true
+          # How long to wait before generating metrics
+          wait: 10s
+        # Generate span metrics (latency histograms, counts)
+        span_metrics:
+          enabled: true
+          # Histogram buckets for latency (in seconds)
+          dimensions:
+            - name: http.method
+            - name: http.status_code
+      # Storage for generated metrics
+      storage:
+        path: /var/tempo/generator/wal
+        remote_write:
+          # Send generated metrics to Prometheus
+          # This enables trace-to-metrics correlation!
+          - url: http://prometheus:9090/api/v1/write
+            send_exemplars: true
+
+# Memberlist configuration (for clustering)
+# Single instance for learning, but shows how to scale
+memberlist:
+  join_members:
+    - tempo:7946
+
+# =============================================================================
+# LEARNING NOTES
+# =============================================================================
+#
+# 1. TEMPO VS JAEGER
+#    Tempo:
+#      - Designed for cost-effective storage at scale
+#      - Uses object storage (S3, GCS) in production
+#      - Native Grafana integration
+#      - Can generate RED metrics from traces
+#
+#    Jaeger:
+#      - More mature, feature-rich UI
+#      - Better for deep trace analysis
+#      - Easier to learn for beginners
+#      - Requires more infrastructure (Cassandra/Elasticsearch)
+#
+# 2. TRACE-TO-METRICS CORRELATION
+#    - Tempo can generate metrics FROM traces (RED metrics)
+#    - These metrics link back to traces (exemplars)
+#    - Click on a spike in Grafana → see the actual traces!
+#
+# 3. STORAGE BACKENDS
+#    - local: For learning/development (what we use)
+#    - s3: Production choice for AWS
+#    - gcs: Production choice for Google Cloud
+#    - azure: Production choice for Azure
+#
+# 4. RETENTION
+#    - We keep traces for 48 hours (good for learning)
+#    - Production: Often 7-30 days
+#    - Trade-off: Storage cost vs. debugging capability
+#
+# 5. SEARCH
+#    - Search traces by tags (user_id, error=true, etc.)
+#    - Requires indexing (uses more storage)
+#    - Very useful for debugging!
+#
+# =============================================================================

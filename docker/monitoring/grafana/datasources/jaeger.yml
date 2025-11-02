@@ -1,0 +1,21 @@
+# =============================================================================
+# Grafana Datasource Configuration - Jaeger (Traces)
+# =============================================================================
+# This file automatically configures Jaeger as a tracing datasource in Grafana
+
+apiVersion: 1
+
+datasources:
+  - name: Jaeger
+    type: jaeger
+    access: proxy
+    url: http://jaeger:16686
+    uid: jaeger
+    editable: true
+    jsonData:
+      # Enable trace to logs correlation
+      tracesToLogs:
+        datasourceUid: 'loki'
+      # Node graph settings
+      nodeGraph:
+        enabled: true

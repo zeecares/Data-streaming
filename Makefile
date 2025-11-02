@@ -63,6 +63,13 @@ help:
 	@echo "  make open-jupyter       - Open Jupyter notebooks in browser"
 	@echo "  make view-results       - View processed results in PostgreSQL"
 	@echo ""
+	@echo "Observability (OpenTelemetry):"
+	@echo "  make open-jaeger        - Open Jaeger UI for distributed tracing"
+	@echo "  make open-otel          - Open OpenTelemetry Collector debug page"
+	@echo "  make logs-jaeger        - View Jaeger logs"
+	@echo "  make logs-tempo         - View Tempo logs"
+	@echo "  make logs-otel          - View OpenTelemetry Collector logs"
+	@echo ""
 
 # =============================================================================
 # SETUP & CONTROL
@@ -299,3 +306,27 @@ view-results:
 	@echo ""
 	@echo "To query results, run:"
 	@echo "  docker exec -it apple-lab-postgres psql -U applelab -d analytics"
+
+# =============================================================================
+# OBSERVABILITY (OpenTelemetry)
+# =============================================================================
+
+open-jaeger:
+	@echo "🔭 Opening Jaeger UI (Distributed Tracing)..."
+	@open http://localhost:16686 2>/dev/null || xdg-open http://localhost:16686 2>/dev/null || echo "Visit http://localhost:16686"
+
+open-otel:
+	@echo "🔍 Opening OpenTelemetry Collector Debug Page..."
+	@open http://localhost:55679/debug/tracez 2>/dev/null || xdg-open http://localhost:55679/debug/tracez 2>/dev/null || echo "Visit http://localhost:55679/debug/tracez"
+
+logs-jaeger:
+	@echo "📋 Showing Jaeger logs (Ctrl+C to exit)..."
+	@docker logs -f apple-lab-jaeger
+
+logs-tempo:
+	@echo "📋 Showing Tempo logs (Ctrl+C to exit)..."
+	@docker logs -f apple-lab-tempo
+
+logs-otel:
+	@echo "📋 Showing OpenTelemetry Collector logs (Ctrl+C to exit)..."
+	@docker logs -f apple-lab-otel-collector

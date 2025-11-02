@@ -1,0 +1,249 @@
+# =============================================================================
+# OpenTelemetry Collector Configuration for Apple Services Analytics Lab
+# =============================================================================
+#
+# This configuration defines how the OTel Collector receives, processes,
+# and exports telemetry data (traces, metrics, logs).
+#
+# Learning Focus:
+# - Understand the pipeline concept: receivers → processors → exporters
+# - See how to route data to multiple backends
+# - Learn about batching and sampling strategies
+#
+# Architecture:
+#   Python Apps → OTLP → Collector → Jaeger (traces)
+#                                  → Tempo (traces)
+#                                  → Prometheus (metrics)
+
+# =============================================================================
+# RECEIVERS - How telemetry enters the collector
+# =============================================================================
+receivers:
+  # OTLP Receiver - OpenTelemetry Protocol (industry standard)
+  # Accepts traces, metrics, and logs from instrumented applications
+  otlp:
+    protocols:
+      # gRPC receiver (port 4317)
+      # Used by most OpenTelemetry SDKs by default
+      grpc:
+        endpoint: 0.0.0.0:4317
+
+      # HTTP receiver (port 4318)
+      # Alternative protocol, useful for browser-based apps
+      http:
+        endpoint: 0.0.0.0:4318
+        cors:
+          allowed_origins:
+            - "*"  # Allow all origins for learning (restrict in production!)
+
+  # Prometheus Receiver - Scrape metrics from Prometheus endpoints
+  # This allows the collector to pull metrics from our services
+  prometheus:
+    config:
+      scrape_configs:
+        - job_name: 'otel-collector'
+          scrape_interval: 10s
+          static_configs:
+            - targets: ['localhost:8888']  # Collector's own metrics
+
+# =============================================================================
+# PROCESSORS - Transform and enrich telemetry data
+# =============================================================================
+processors:
+  # Batch Processor - Groups telemetry data before export
+  # WHY: Improves performance by reducing number of network calls
+  batch:
+    # Send batch every 10 seconds OR when it reaches 1000 spans
+    timeout: 10s
+    send_batch_size: 1000
+    # Maximum batch size (prevents memory issues)
+    send_batch_max_size: 1500
+
+  # Memory Limiter - Prevents OOM by limiting memory usage
+  # IMPORTANT: Should always be first processor in pipeline
+  memory_limiter:
+    # Check memory usage every second
+    check_interval: 1s
+    # Limit to 512 MB (adjust based on your system)
+    limit_mib: 512
+    # Start dropping data at 400 MB
+    spike_limit_mib: 128
+
+  # Resource Processor - Add/modify resource attributes
+  # Resources describe the entity producing telemetry (service, host, etc.)
+  resource:
+    attributes:
+      - key: deployment.environment
+        value: "learning-lab"
+        action: upsert
+      - key: lab.name
+        value: "apple-services-analytics"
+        action: upsert
+
+  # Attributes Processor - Manipulate span/metric attributes
+  # Useful for adding custom labels or removing sensitive data
+  attributes:
+    actions:
+      # Add a custom attribute to all spans
+      - key: lab.version
+        value: "1.0.0"
+        action: insert
+
+  # Probabilistic Sampler - Keep only X% of traces
+  # LEARNING: In production, you don't keep 100% of traces (too expensive!)
+  # We keep 100% for learning, but this shows you how sampling works
+  probabilistic_sampler:
+    # Keep 100% of traces for learning (use 1-10% in production)
+    sampling_percentage: 100
+
+# =============================================================================
+# EXPORTERS - Where to send telemetry data
+# =============================================================================
+exporters:
+  # Jaeger Exporter - Send traces to Jaeger
+  # Jaeger provides a great UI for viewing and analyzing traces
+  jaeger:
+    endpoint: jaeger:14250
+    tls:
+      insecure: true  # No TLS for local development
+
+  # OTLP Exporter to Tempo - Grafana's trace storage
+  # Tempo integrates natively with Grafana for trace visualization
+  otlp/tempo:
+    endpoint: tempo:4317
+    tls:
+      insecure: true
+
+  # Prometheus Exporter - Expose metrics in Prometheus format
+  # Other services can scrape these metrics
+  prometheus:
+    endpoint: "0.0.0.0:8889"
+    namespace: "otel"
+    # Add extra labels to all metrics
+    const_labels:
+      lab: "apple-services"
+
+  # Logging Exporter - Print telemetry to console
+  # LEARNING: Very useful for debugging! See exactly what's being sent
+  # PRODUCTION: Usually disabled (too verbose)
+  logging:
+    # Log level: debug, info, warn, error
+    loglevel: info
+    # How many entries to log per batch
+    sampling_initial: 5
+    sampling_thereafter: 200
+
+# =============================================================================
+# EXTENSIONS - Additional features (health checks, monitoring, etc.)
+# =============================================================================
+extensions:
+  # Health Check - Endpoint to verify collector is running
+  # Useful for Docker healthchecks and load balancers
+  health_check:
+    endpoint: 0.0.0.0:13133
+
+  # PPROFs - Performance profiling endpoint
+  # Advanced: Can analyze collector's own performance
+  pprof:
+    endpoint: 0.0.0.0:1777
+
+  # zPages - Debug pages with live telemetry info
+  # Visit http://localhost:55679/debug/tracez to see live traces
+  zpages:
+    endpoint: 0.0.0.0:55679
+
+# =============================================================================
+# SERVICE - Defines the telemetry pipelines
+# =============================================================================
+service:
+  # Enable all extensions
+  extensions: [health_check, pprof, zpages]
+
+  # Telemetry about the collector itself
+  # This helps monitor the collector's performance and health
+  telemetry:
+    logs:
+      level: info
+    metrics:
+      address: 0.0.0.0:8888
+
+  # =============================================================================
+  # PIPELINES - Data flows through: receivers → processors → exporters
+  # =============================================================================
+  pipelines:
+
+    # ---------------------------------------------------
+    # TRACES PIPELINE
+    # ---------------------------------------------------
+    # Handles distributed tracing data (spans)
+    traces:
+      receivers: [otlp]                # Receive traces via OTLP protocol
+      processors:                       # Process traces in this order:
+        - memory_limiter               #   1. Prevent OOM
+        - resource                     #   2. Add resource attributes
+        - attributes                   #   3. Add custom attributes
+        - probabilistic_sampler        #   4. Apply sampling
+        - batch                        #   5. Batch before export
+      exporters:                       # Send traces to multiple backends:
+        - jaeger                       #   - Jaeger (for UI exploration)
+        - otlp/tempo                   #   - Tempo (for Grafana integration)
+        - logging                      #   - Console (for learning/debugging)
+
+    # ---------------------------------------------------
+    # METRICS PIPELINE
+    # ---------------------------------------------------
+    # Handles metrics data (counters, gauges, histograms)
+    metrics:
+      receivers: [otlp, prometheus]    # Receive metrics via OTLP and scraping
+      processors:                       # Process metrics in this order:
+        - memory_limiter               #   1. Prevent OOM
+        - resource                     #   2. Add resource attributes
+        - batch                        #   3. Batch before export
+      exporters:                       # Send metrics to:
+        - prometheus                   #   - Prometheus exporter (for scraping)
+        - logging                      #   - Console (for debugging)
+
+    # ---------------------------------------------------
+    # LOGS PIPELINE (Future)
+    # ---------------------------------------------------
+    # Currently disabled - will be enabled when we add structured logging
+    # logs:
+    #   receivers: [otlp]
+    #   processors: [memory_limiter, resource, batch]
+    #   exporters: [logging]
+
+# =============================================================================
+# LEARNING NOTES
+# =============================================================================
+#
+# 1. PIPELINE ORDER MATTERS
+#    - memory_limiter should always be first (prevents crashes)
+#    - batch should usually be last (optimizes network calls)
+#
+# 2. MULTIPLE EXPORTERS
+#    - We send traces to BOTH Jaeger and Tempo
+#    - Jaeger: Great UI for beginners
+#    - Tempo: Integrated with Grafana, production-ready
+#
+# 3. SAMPLING
+#    - We keep 100% for learning
+#    - In production, sample 1-10% to reduce costs
+#    - Head-based sampling (what we use): decide at root span
+#    - Tail-based sampling (advanced): decide after seeing full trace
+#
+# 4. RESOURCE ATTRIBUTES
+#    - Describe WHERE telemetry comes from (service, host, cluster)
+#    - Added automatically by SDK (service.name, host.name)
+#    - Can add custom attributes (like we do with deployment.environment)
+#
+# 5. BATCHING
+#    - Groups data before sending
+#    - Reduces network overhead
+#    - Trade-off: Slight delay vs. efficiency
+#
+# 6. DEBUGGING
+#    - Use logging exporter to see raw telemetry
+#    - Visit http://localhost:55679/debug/tracez for live view
+#    - Check http://localhost:13133 for health status
+#
+# =============================================================================

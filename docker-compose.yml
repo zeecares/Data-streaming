@@ -8,6 +8,7 @@ version: '3.8'
 # - PostgreSQL (results storage)
 # - Jupyter (interactive notebooks)
 # - Grafana + Prometheus (monitoring)
+# - OpenTelemetry (distributed tracing and observability)
 
 services:
   # =============================================================================
@@ -315,6 +316,99 @@ services:
       - ./docker/monitoring/grafana/datasources:/etc/grafana/provisioning/datasources
       - grafana-data:/var/lib/grafana
 
+  # =============================================================================
+  # JAEGER - Distributed tracing UI and storage
+  # =============================================================================
+  jaeger:
+    image: jaegertracing/all-in-one:1.52
+    hostname: jaeger
+    container_name: apple-lab-jaeger
+    ports:
+      # Jaeger UI
+      - "16686:16686"
+      # OTLP gRPC receiver
+      - "4317:4317"
+      # OTLP HTTP receiver
+      - "4318:4318"
+      # Jaeger Thrift receiver (for legacy clients)
+      - "14268:14268"
+      # Jaeger Thrift Compact (used by agents)
+      - "6831:6831/udp"
+    environment:
+      # Enable OTLP receivers
+      - COLLECTOR_OTLP_ENABLED=true
+      # Storage type (memory for learning, use Cassandra/Elasticsearch in production)
+      - SPAN_STORAGE_TYPE=memory
+      # Query service configuration
+      - QUERY_BASE_PATH=/jaeger
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:16686"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - apple-lab-network
+
+  # =============================================================================
+  # OPENTELEMETRY COLLECTOR - Central telemetry hub
+  # =============================================================================
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.91.0
+    hostname: otel-collector
+    container_name: apple-lab-otel-collector
+    ports:
+      # OTLP gRPC receiver
+      - "4317:4317"
+      # OTLP HTTP receiver
+      - "4318:4318"
+      # Prometheus metrics exporter
+      - "8889:8889"
+      # Health check endpoint
+      - "13133:13133"
+      # Collector metrics (for monitoring the collector itself)
+      - "8888:8888"
+    command: ["--config=/etc/otel-collector-config.yaml"]
+    depends_on:
+      jaeger:
+        condition: service_healthy
+      prometheus:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:13133"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - apple-lab-network
+    volumes:
+      - ./docker/observability/otel-collector-config.yaml:/etc/otel-collector-config.yaml
+
+  # =============================================================================
+  # TEMPO - Scalable trace storage (Grafana native)
+  # =============================================================================
+  tempo:
+    image: grafana/tempo:2.3.0
+    hostname: tempo
+    container_name: apple-lab-tempo
+    ports:
+      # Tempo HTTP receiver
+      - "3200:3200"
+      # OTLP gRPC
+      - "4317:4317"
+      # OTLP HTTP
+      - "4318:4318"
+    command: ["-config.file=/etc/tempo.yaml"]
+    healthcheck:
+      test: ["CMD", "wget", "--spider", "-q", "http://localhost:3200/ready"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - apple-lab-network
+    volumes:
+      - ./docker/observability/tempo.yaml:/etc/tempo.yaml
+      - tempo-data:/var/tempo
+
 # =============================================================================
 # NETWORKS - Isolated network for all services
 # =============================================================================
@@ -347,3 +441,5 @@ volumes:
     name: apple-lab-prometheus-data
   grafana-data:
     name: apple-lab-grafana-data
+  tempo-data:
+    name: apple-lab-tempo-data
