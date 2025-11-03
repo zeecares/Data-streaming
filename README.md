@@ -91,6 +91,51 @@ This lab generates synthetic data simulating three Apple services:
 - Backup events
 - Cross-device sync activities
 
+## 🔭 Observability with OpenTelemetry
+
+**NEW!** This lab includes a complete OpenTelemetry (OTel) stack for learning distributed tracing and observability.
+
+### What is OpenTelemetry?
+
+OpenTelemetry is an industry-standard framework for collecting telemetry data (traces, metrics, logs) from distributed systems. Companies like Google, Microsoft, Amazon, and Datadog use it to monitor production systems.
+
+### What You'll Learn
+
+- **Distributed Tracing**: See how data flows through your entire pipeline (generator → Kafka → Spark/Flink → PostgreSQL)
+- **Service Dependencies**: Visualize how services communicate
+- **Performance Analysis**: Identify bottlenecks and optimize
+- **Debugging**: Track down errors across distributed systems
+- **Production Patterns**: Learn vendor-neutral observability
+
+### Included Components
+
+1. **Jaeger** - Distributed tracing UI (http://localhost:16686)
+   - Perfect for beginners
+   - Beautiful trace visualization
+   - Service dependency graphs
+
+2. **OpenTelemetry Collector** - Central telemetry hub
+   - Receives traces from all services
+   - Processes and routes to backends
+   - Production-ready configuration
+
+3. **Grafana Tempo** - Scalable trace storage
+   - Native Grafana integration
+   - Trace-to-metrics correlation
+   - Production-grade architecture
+
+### Why This Matters
+
+In production, you'll need to:
+- Debug issues across 100+ microservices
+- Understand where latency comes from
+- Monitor SLAs and SLOs
+- Investigate production incidents
+
+**This lab teaches you these skills with realistic examples!**
+
+📚 **Complete Guide**: [OpenTelemetry Integration Plan](docs/observability/OTEL_INTEGRATION_PLAN.md)
+
 ## 🎓 Learning Path
 
 We've designed **6 progressive projects**, each implemented in both **PySpark** and **PyFlink**:
@@ -284,6 +329,13 @@ make logs-kafka         # View Kafka logs
 make open-grafana       # Open Grafana in browser
 make open-spark-ui      # Open Spark UI in browser
 make open-flink-ui      # Open Flink UI in browser
+
+# Observability (OpenTelemetry)
+make open-jaeger        # Open Jaeger UI for distributed tracing
+make open-otel          # Open OTel Collector debug page
+make logs-jaeger        # View Jaeger logs
+make logs-tempo         # View Tempo logs
+make logs-otel          # View OTel Collector logs
 ```
 
 ## 🔍 Spark vs Flink: When to Use Which?
@@ -343,25 +395,52 @@ pytest tests/integration/flink_projects/test_recommendations.py
 make test-coverage
 ```
 
-## 📊 Monitoring & Dashboards
+## 📊 Monitoring & Observability
 
-Access monitoring dashboards:
+### Traditional Monitoring
 
 - **Grafana**: http://localhost:3000 (admin/admin)
   - Spark job metrics
   - Flink job metrics
   - Kafka throughput
   - System resources
+  - **NEW**: Trace visualization (Tempo & Jaeger datasources)
 
 - **Spark UI**: http://localhost:8080
   - Job execution details
   - DAG visualization
   - Executor metrics
 
-- **Flink Dashboard**: http://localhost:8081
+- **Flink Dashboard**: http://localhost:8083
   - Running jobs
   - Checkpoints
   - Backpressure monitoring
+
+- **Prometheus**: http://localhost:9090
+  - Raw metrics exploration
+  - Query metrics directly
+
+### Distributed Tracing (OpenTelemetry)
+
+- **Jaeger UI**: http://localhost:16686
+  - Visualize distributed traces
+  - Service dependency graphs
+  - Trace timeline and span details
+  - Perfect for learning tracing concepts
+
+- **OpenTelemetry Collector**:
+  - Health check: http://localhost:13133
+  - Debug UI: http://localhost:55679/debug/tracez
+  - Metrics: http://localhost:8888/metrics
+  - Central telemetry hub
+
+- **Grafana Tempo**: Integrated with Grafana
+  - Access via Grafana → Explore → Tempo
+  - Native trace storage
+  - Trace-to-metrics correlation
+  - Service graphs
+
+**Learn More**: See [OpenTelemetry Integration Plan](docs/observability/OTEL_INTEGRATION_PLAN.md)
 
 ## 🐛 Troubleshooting
 
@@ -369,10 +448,15 @@ Encountering issues? Check our [Troubleshooting Guide](docs/troubleshooting/READ
 
 **Common Issues**:
 
-- Docker services not starting → Increase Docker memory to 8GB
+- Docker services not starting → Increase Docker memory to 8GB+ (13 services running)
 - Kafka connection errors → Wait 60s for Kafka to initialize
 - Spark/Flink job failures → Check logs with `make logs-spark` or `make logs-flink`
-- Port conflicts → Stop other services using ports 8080-8081, 9092, 5432, 8888
+- Port conflicts → Check if these ports are available:
+  - **Core Services**: 8080-8083 (Spark, Flink), 9092 (Kafka), 5432 (PostgreSQL), 8888 (Jupyter)
+  - **Monitoring**: 3000 (Grafana), 9090 (Prometheus)
+  - **Observability**: 16686 (Jaeger), 4317-4318 (OTLP), 3200 (Tempo), 13133 (OTel health)
+- OTel Collector not starting → Check `make logs-otel` for configuration errors
+- No traces appearing → Verify OTel Collector is healthy: `curl http://localhost:13133`
 
 ## 🤝 Contributing
 
@@ -391,6 +475,8 @@ MIT License - see [LICENSE](LICENSE) file for details.
 ## 🙏 Acknowledgments
 
 - Apache Spark and Apache Flink communities
+- OpenTelemetry project and CNCF
+- Jaeger and Grafana Tempo teams
 - All the learners who provided feedback to improve this lab
 
 ## 📬 Questions or Feedback?
